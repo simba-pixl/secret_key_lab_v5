@@ -1,0 +1,86 @@
+---
+# Student workstation. Builds ~/crypto-lab with per-student challenge files. Every APG flag is
+# consumed by generate_challenges.py, which hides it inside the artifacts (a cipher's
+# plaintext or a passphrase-locked vault). No flag is ever written to the student's disk in
+# the clear, and none is generated here: the APG value is what the student must find.
+
+- name: Install the tools the exercises use (a no-op on the SEED image, which ships them)
+  when: lab_install_packages | bool
+  tags: [packages]
+  block:
+    - name: Packages already present?
+      apt:
+        name: [openssl, libssl-dev, gcc, xxd, python3]
+        state: present
+        update_cache: no
+  rescue:
+    - name: Refresh the package index and install
+      apt:
+        name: [openssl, libssl-dev, gcc, xxd, python3]
+        state: present
+        update_cache: yes
+
+- name: Check that the student account exists (created by the user-access role)
+  stat:
+    path: "/home/{{ student_user }}"
+  register: student_home
+
+- name: Fail early with a useful message if it does not
+  assert:
+    that: student_home.stat.exists
+    fail_msg: >-
+      /home/{{ student_user }} does not exist. The user-access role must run before the
+      attacker role (see provisioning/playbook.yml) and create the account "{{ student_user }}".
+
+- name: Create the root-only scratch directory
+  file:
+    path: "{{ scratch_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate the student's personalised challenges
+  block:
+    - name: Ship the generator
+      copy:
+        src: generate_challenges.py
+        dest: "{{ scratch_dir }}/generate_challenges.py"
+        mode: "0700"
+
+    - name: Ship the static assets (SEED ciphertext, word list, bitmap, helper scripts)
+      copy:
+        src: static/
+        dest: "{{ scratch_dir }}/static/"
+        mode: "0600"
+
+    - name: Hand the APG flags to the generator through a root-only file (never logged)
+      copy:
+        dest: "{{ scratch_dir }}/flags.json"
+        mode: "0600"
+        content: "{{ {'task1': flag_task1, 'task2': flag_task2, 'task3': flag_task3, 'task4': flag_task4, 'task5': flag_task5, 'task62': flag_task62, 'task7': flag_task7} | to_json }}"
+      no_log: true
+
+    - name: Remove a previous workspace so a re-provision starts clean
+      file:
+        path: "{{ lab_dir }}"
+        state: absent
+
+    - name: Run the generator
+      command: >-
+        python3 {{ scratch_dir }}/generate_challenges.py
+        --flags {{ scratch_dir }}/flags.json
+        --assets {{ scratch_dir }}/static
+        --out {{ lab_dir }}
+        --owner {{ student_user }}
+      register: gen
+      changed_when: true
+
+    - name: Show the generator's one-line report
+      debug:
+        msg: "{{ gen.stdout_lines }}"
+  always:
+    - name: Remove flags, generator and assets from the VM (also when something failed)
+      file:
+        path: "{{ scratch_dir }}"
+        state: absent

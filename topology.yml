@@ -1,0 +1,36 @@
+name: training-secret-key-encryption     # sandbox definition name
+
+hosts:                                   # the VMs of the sandbox
+  - name: attacker                       # the student's workstation (Eve)
+    base_box:
+      image: seed                        # OpenStack image name (must exist in the cloud)
+      mgmt_user: ubuntu                  # the account the platform SSHes in as to provision
+    flavor: m1.medium                    # OpenStack flavor (must exist)
+  - name: server                         # hosts Bob's encryption oracle (Task 6.3), port 3000
+    base_box: { image: seed, mgmt_user: ubuntu }
+    flavor: m1.medium
+    hidden: True                         # students reach the oracle over the network only: no
+                                         # shell, so the flag file on this VM cannot be read
+
+routers:                                 # gateway between the lab net and the WAN
+  - name: router
+    base_box: { image: debian-12-x86_64, mgmt_user: debian }
+    flavor: m1.small
+
+wan:                                     # uplink network (apt access during provisioning)
+  name: internet-connection
+  cidr: 100.100.100.0/24
+
+networks:
+  - name: seed-switch
+    cidr: 10.1.26.0/24
+    accessible_by_user: True             # students can Open GUI / SSH into hosts on it
+
+net_mappings:                            # host -> network -> static IP
+  - { host: attacker, network: seed-switch, ip: 10.1.26.23 }
+  - { host: server,   network: seed-switch, ip: 10.1.26.9 }
+
+router_mappings:
+  - { router: router, network: seed-switch, ip: 10.1.26.1 }
+
+groups: []

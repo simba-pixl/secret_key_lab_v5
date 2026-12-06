@@ -1,0 +1,32 @@
+---
+# Top-level playbook: maps the hosts of topology.yml to roles.
+#
+# !! The three "common" roles below (user-access, chrony, sandbox-logging) are the standard
+# !! CyberRangeCZ building blocks. Their exact invocation (role names, variables, pins in
+# !! requirements.yml) is NOT lab-specific: copy it from your buffer-overflow sandbox repo if it
+# !! differs from what is written here. Everything under "lab roles" is specific to this lab.
+
+- hosts: attacker
+  become: yes
+  vars_files:
+    - flags.yml          # the eight fixed flags (single source of truth)
+  roles:
+    # --- common roles (copy from the BOF lab if different) -------------------------------
+    - role: user-access
+      vars:
+        user_access_username: seed
+        user_access_password: dees
+    - chrony             # time sync
+    - sandbox-logging    # central syslog; leave as-is
+    # --- lab roles ----------------------------------------------------------------------
+    - attacker           # workspace ~/crypto-lab with per-student challenge files
+
+- hosts: server
+  become: yes
+  vars_files:
+    - flags.yml          # the eight fixed flags (single source of truth)
+  # NOTE: no user-access role here on purpose: students get no shell on the oracle VM.
+  roles:
+    - chrony
+    - sandbox-logging
+    - server           # builds + runs Bob's encryption oracle on tcp/3000, plants flag_task63

@@ -1,0 +1,106 @@
+---
+# Bob's predictable-IV encryption oracle (Task 6.3), listening on tcp/3000.
+# Built from source on the VM (g++ / libssl-dev ship with the SEED image) and run by systemd as
+# an unprivileged user. The APG flag lives in a file only root and that user can read; the
+# oracle prints it after 20 consecutive correct answers. Students have no shell on this VM.
+
+- name: Install build tools (a no-op on the SEED image)
+  when: lab_install_packages | bool
+  tags: [packages]
+  block:
+    - name: Packages already present?
+      apt:
+        name: [g++, make, libssl-dev]
+        state: present
+        update_cache: no
+  rescue:
+    - name: Refresh the package index and install
+      apt:
+        name: [g++, make, libssl-dev]
+        state: present
+        update_cache: yes
+
+- name: Service account for the oracle
+  user:
+    name: oracle
+    system: yes
+    shell: /usr/sbin/nologin
+    create_home: no
+
+- name: Source directory
+  file:
+    path: /usr/local/src/crypto-oracle
+    state: directory
+    mode: "0755"
+
+- name: Install the oracle sources
+  copy:
+    src: oracle/
+    dest: /usr/local/src/crypto-oracle/
+    mode: "0644"
+
+- name: Compile the oracle
+  command: make -C /usr/local/src/crypto-oracle
+  register: build
+  changed_when: "'g++' in build.stdout"
+
+- name: Runtime directory
+  file:
+    path: /opt/crypto-oracle
+    state: directory
+    owner: root
+    group: oracle
+    mode: "0750"
+
+- name: Install the binaries
+  copy:
+    src: "/usr/local/src/crypto-oracle/build/{{ item }}"
+    dest: "/opt/crypto-oracle/{{ item }}"
+    remote_src: yes
+    owner: root
+    group: oracle
+    mode: "0750"
+  loop: [server, known_iv]
+
+- name: Plant the Task 6.3 flag (APG value; readable by root and the oracle user only)
+  copy:
+    content: "{{ flag_task63 }}\n"
+    dest: /opt/crypto-oracle/flag_task63
+    owner: root
+    group: oracle
+    mode: "0440"
+  no_log: true
+
+- name: Install the systemd unit
+  template:
+    src: crypto-oracle.service.j2
+    dest: /etc/systemd/system/crypto-oracle.service
+    mode: "0644"
+
+- name: Start the oracle and verify it really serves
+  tags: [service]
+  block:
+    - name: Enable and (re)start
+      systemd:
+        name: crypto-oracle
+        enabled: yes
+        state: restarted
+        daemon_reload: yes
+
+    - name: Wait for the banner on tcp/3000
+      wait_for:
+        host: 127.0.0.1
+        port: 3000
+        search_regex: "Bob encrypts his secret"
+        timeout: 30
+  rescue:
+    # a service can report "started" and still die (as the BOF lab's setarch container did)
+    - name: Collect the service log
+      command: journalctl -u crypto-oracle --no-pager -n 50
+      register: oracle_log
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with the log attached
+      fail:
+        msg: "The oracle is not serving on tcp/3000. Log:\n{{ oracle_log.stdout }}"

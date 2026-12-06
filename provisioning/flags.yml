@@ -1,0 +1,18 @@
+---
+# SINGLE SOURCE OF TRUTH for the eight fixed flags of this lab.
+#
+# CyberRange CZ's APG (variables.yml) can only generate RANDOM values, so it cannot carry
+# predefined flags. This lab therefore does NOT use variables.yml / APG at all:
+#   * the flags live here and are loaded by both plays of provisioning/playbook.yml (vars_files);
+#   * training.json holds the same eight values as static answers (variant_answers: false).
+# If you change a value here you MUST change it in training.json too (tests/test_repo.py checks).
+#
+# Format: 16 characters, uppercase letters and digits, no 0/O/1/I/L/S/5/B/2/Z look-alikes.
+flag_task1:  "67DQC4FFHHDQRHWU"   # Level 3  (Task 1)   Frequency analysis -> vault.enc
+flag_task2:  "69CNVP8EGDKYKE8W"   # Level 4  (Task 2)   Ciphers and modes
+flag_task3:  "8CEA7KAMGKT8KUKM"   # Level 5  (Task 3)   ECB picture -> vault.enc
+flag_task4:  "EXJRFCACXNQFDF3M"   # Level 6  (Task 4)   Padding (-nopad)
+flag_task5:  "FT9Q3QVVMPUW38FC"   # Level 7  (Task 5)   CBC error propagation
+flag_task62: "R4QCG8ECM6CDDDG4"   # Level 8  (Task 6.2) OFB keystream reuse
+flag_task63: "RWG6AW3MYDKH99QG"   # Level 9  (Task 6.3) Predictable-IV oracle (server VM)
+flag_task7:  "YPWDM8KCN9GW8FNC"   # Level 10 (Task 7)   Dictionary key search

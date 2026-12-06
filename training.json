@@ -1,0 +1,342 @@
+{
+  "title": "Secret-Key Encryption: Eve's Evidence Locker",
+  "description": "Hands-on secret-key cryptography after the SEED Labs Secret-Key Encryption Lab: frequency analysis, encryption modes (ECB, CBC, CFB, OFB), padding, error propagation, and the classic IV and key-choice mistakes, including a chosen-plaintext attack on a predictable-IV oracle. Every level hides one fixed 16-character flag.",
+  "prerequisites": [
+    "Basic Linux command line",
+    "Basic Python or C",
+    "Knowledge of symmetric encryption concepts (block cipher, key, IV) is helpful but the levels explain what you need"
+  ],
+  "outcomes": [
+    "Break a monoalphabetic cipher with frequency analysis",
+    "Use `openssl enc` with different ciphers, modes, keys and IVs",
+    "Explain why ECB leaks structure and CBC does not",
+    "Explain and observe PKCS#5 padding",
+    "Predict and exploit error propagation in CBC, CFB, OFB and ECB",
+    "Exploit IV reuse (known-plaintext) and predictable IVs (chosen-plaintext)",
+    "Write a program with the OpenSSL EVP API to search a small key space"
+  ],
+  "state": "UNRELEASED",
+  "show_stepper_bar": true,
+  "levels": [
+    {
+      "title": "Briefing: Eve's Evidence Locker",
+      "level_type": "INFO_LEVEL",
+      "order": 0,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": 1,
+      "content": "# Eve's Evidence Locker — Secret-Key Encryption\n\n**Acme Logistics** hired you to audit how it uses encryption. Its engineers know that AES is\nstrong, yet over the years they have used it, and its older cousins, in all the classic wrong ways.\nYou play **Eve**, the attacker, and you have been handed eight pieces of intercepted evidence.\nEvery piece is protected by a *different mistake*. Break the mistake, not the cipher.\n\nEach level hides a **16-character flag**. Find it by solving the level and submit it in the box of the level.\n\n## Your sandbox\n\n| Machine | Address | What it is |\n|---------|---------|------------|\n| `attacker` | `10.1.26.23` | **Your workstation** (SEED Ubuntu). Everything lives in `~/crypto-lab/`, one folder per level. |\n| Bob's oracle | `10.1.26.9`, port `3000` | A service you can only talk to over the network (Level 9). There is no shell on that machine. |\n\nLog in as `seed` with password `dees`. The tools you need are installed: `openssl`, `xxd`,\n`python3`, `gcc` with the OpenSSL headers (`-lcrypto`), `eog` (image viewer).\n\n## Levels\n\n| # | Topic | The mistake |\n|---|-------|-------------|\n| 3 | Frequency analysis | A monoalphabetic substitution cipher |\n| 4 | Ciphers and modes | A leaked key and IV, but which mode was it? |\n| 5 | ECB vs CBC | Encrypting a picture block by block |\n| 6 | Padding | What PKCS#5 padding really is |\n| 7 | Error propagation | One flipped bit in transit |\n| 8 | Reused IV | The same key and IV for two messages (OFB) |\n| 9 | Predictable IV | A chosen-plaintext attack on CBC |\n| 10 | Weak key | A dictionary word as an AES key |\n\n## Rules of the game\n\n* Every level has a limited number of wrong answers (10).\n* Hints cost points. The solution costs all the points of the level.\n* `openssl enc` is your friend: `man enc`, `openssl enc -ciphers`.\n* Background: *Computer & Internet Security: A Hands-on Approach*, Wenliang Du, chapter 21.\n\n> Based on the SEED Labs *Secret-Key Encryption Lab* by Wenliang Du (CC BY-NC-SA 4.0).\n"
+    },
+    {
+      "title": "Log in to your workstation",
+      "level_type": "ACCESS_LEVEL",
+      "order": 1,
+      "estimated_duration": 5,
+      "minimal_possible_solve_time": 1,
+      "passkey": "start",
+      "cloud_content": "# Log in to your workstation\n\nOpen the **attacker** machine from the sandbox topology (**Open GUI**, or SSH to `10.1.26.23`).\n\n* user: `seed`\n* password: `dees`\n\nOpen a terminal and look around:\n\n```\ncd ~/crypto-lab\nls\n```\n\nYou should see the folders `task1` … `task7`. They hold the evidence; the level texts tell you\nwhich folder belongs to which level. When you are in, enter the passkey **`start`** below.\n",
+      "local_content": "# Log in to your workstation\n\nLog in to the **attacker** VM as `seed`, open a terminal and run\n`ls ~/crypto-lab`. You should see the folders `task1` … `task7`.\nEnter the passkey **`start`** to continue.\n"
+    },
+    {
+      "title": "Frequency analysis",
+      "level_type": "TRAINING_LEVEL",
+      "order": 2,
+      "estimated_duration": 30,
+      "minimal_possible_solve_time": 10,
+      "answer": "67DQC4FFHHDQRHWU",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 3 — Frequency analysis (Task 1)\n\nAcme's security officer encrypted an article with a **monoalphabetic substitution cipher**: each\nletter is always replaced by the same, other letter. Spaces and line breaks were left alone, and\ncapitals, digits and punctuation were removed beforehand. The cipher key is unknown to you.\n\nWork in `~/crypto-lab/task1/`:\n\n* `ciphertext.txt`: the encrypted English article. Its **last line** is an extra sentence, the\n  officer's note to himself, enciphered with the same key.\n* `freq.py`: prints the most common letters, letter pairs (bigrams) and triples (trigrams) of\n  `ciphertext.txt`. Run it inside the folder: `python3 freq.py`.\n* `vault.enc`: the flag, locked with the passphrase from that last line.\n\n## Your job\n\n1. Recover the key by frequency analysis and read the article.\n2. Decrypt the last line. It starts with `the vault passphrase is`, followed by **12 letters**.\n3. Unlock the vault:\n\n```\nopenssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<PASSPHRASE>\n```\n\n4. Submit the 16 characters it prints.\n\nWork in capitals for what you have solved, so you never confuse plaintext with ciphertext. With\n`tr` you replace letters in a file, for example `a`, `e` and `t` by `X`, `G` and `E`:\n\n```\ntr 'aet' 'XGE' < in.txt > out.txt\n```\n\nThe 12 passphrase letters were chosen among the most frequent letters of the article, so each of\nthem can be pinned down exactly. Rare letters (`j`, `k`, `q`, `x`, `z`, `w`) may stay unknown; that is fine.\nIf `openssl` prints `bad decrypt`, at least one passphrase letter is still wrong: re-check your key.\n",
+      "solution": "1. `python3 freq.py` and note the top letters, bigrams and trigrams.\n2. The most frequent trigram is `the`; the most frequent single letter is `e`. Both give `t`, `h`, `e`.\n3. Substitute what you know with capitals (`tr`), then read: one-letter words are `a`/`i`; frequent\n   short words (`of`, `to`, `in`, `and`) fix further letters; every new letter makes more words visible.\n4. When the text reads like English, write down the full table and apply it to the **last line**:\n   `tail -n 1 ciphertext.txt | tr '<26 cipher letters>' '<26 plain letters>'`.\n5. The result is `the vault passphrase is` plus 12 letters. Use them as `<PASSPHRASE>` in the `openssl` command\n   of the task: it prints the flag.\n\n*Why it works:* a substitution cipher keeps the statistics of the language. Only the labels of the\nletters change, so frequency analysis reads them back.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Start with single letters",
+          "content": "Run `python3 freq.py`. In English the most frequent letters are `e t a o i n s h r`. The most frequent ciphertext letter is very probably `e`. Spaces are kept, so one-letter words can only be `a` or `i`.",
+          "hint_penalty": 10,
+          "order": 0
+        },
+        {
+          "title": "The trigram THE",
+          "content": "The most frequent trigram of English is `the`, and the most frequent bigrams include `th`, `he`, `in`, `er`, `an`. Compare them with the top bigrams and trigrams that `freq.py` prints; that fixes `t`, `h`, `e`. Then look at two- and three-letter words (`of`, `to`, `and`, `is`, `it`, `was`).",
+          "hint_penalty": 15,
+          "order": 1
+        },
+        {
+          "title": "Work in capitals",
+          "content": "After each guess, apply it with `tr` and capital letters (see the task text) and read the result: partly decrypted words such as `THE` or `AND` give you the next letters for free. Once about a dozen letters are right, the text is readable and the rest follows from context.",
+          "hint_penalty": 20,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 100,
+      "reference_solution": "# cipher letters (a..z, in this order) and the plain letters they stand for, once you know them:\nCIPHER=abcdefghijklmnopqrstuvwxyz\nPLAIN=<your 26 recovered plain letters>\ntail -n 1 ciphertext.txt | tr $CIPHER $PLAIN          # -> the vault passphrase is ............\nopenssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<PASSPHRASE>",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Ciphers and modes",
+      "level_type": "TRAINING_LEVEL",
+      "order": 3,
+      "estimated_duration": 10,
+      "minimal_possible_solve_time": 3,
+      "answer": "69CNVP8EGDKYKE8W",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 4 — Ciphers and modes (Task 2)\n\nA mail relay logged an encrypted memo. The sender's script printed the **key and the IV** into the\nlog, but not the **name of the cipher** it used. Work in `~/crypto-lab/task2/`:\n\n* `message.enc`: the encrypted memo (binary).\n* `notes.txt`: the leaked key and IV (hex) and the list of candidate ciphers.\n\nYou decrypt with `openssl enc`. The options you need:\n\n| option | meaning |\n|--------|---------|\n| `-d` / `-e` | decrypt / encrypt |\n| `-in <file>` / `-out <file>` | input / output file |\n| `-aes-128-cbc`, `-aes-128-cfb`, … | the cipher and its mode |\n| `-K <hex>` / `-iv <hex>` | the key / the IV, as hex digits |\n\nFor example:\n\n```\nopenssl enc -d -aes-128-cbc -in message.enc -K <key> -iv <iv>\n```\n\n## Your job\n\nTry **at least three** of the candidate ciphers. Exactly one decrypts the memo to readable text.\nThe memo contains the **vault code**: submit it (16 characters).\n\n*Think about it (not scored):* some wrong guesses decrypt the first 16 bytes correctly and the rest to\ngarbage. Which modes behave like that, and why? Which of the modes need padding?\n",
+      "solution": "Decrypt `message.enc` with each candidate (see the loop in the hint). Only the right mode gives the\nwhole memo; it ends with `the vault code is: ` followed by the flag.\n\nCBC and ECB are block modes with padding; a wrong *block* mode usually fails with `bad decrypt`. CFB, OFB\nand CTR turn AES into a stream cipher: ciphertext = plaintext XOR keystream, and the first keystream block\nis `E(K, IV)` for all three, which is why a wrong guess within that family still decrypts the first\n16 bytes correctly. They need no padding.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Try them all",
+          "content": "A loop saves typing:\n\n```bash\n# run inside ~/crypto-lab/task2\nKEY=$(awk '/^key/{print $3}' notes.txt)\nIV=$(awk '/^iv/{print $3}' notes.txt)\nfor c in aes-128-cbc aes-128-cfb aes-128-ofb aes-128-ctr aes-128-ecb; do\n  echo \"=== $c\"\n  openssl enc -d -$c -in message.enc -K $KEY -iv $IV 2>&1 | head -c 200 | cat -v\n  echo\ndone\n```\n\nOnly one of them prints the memo in full.",
+          "hint_penalty": 10,
+          "order": 0
+        },
+        {
+          "title": "Half-right is a clue",
+          "content": "If the first 16 bytes read fine and then garbage follows, you are close: you found a mode from the same family. CFB, OFB and CTR all start by encrypting the IV, so their first block is identical. Check the others.",
+          "hint_penalty": 10,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 60,
+      "reference_solution": "```bash\n# run inside ~/crypto-lab/task2\nKEY=$(awk '/^key/{print $3}' notes.txt)\nIV=$(awk '/^iv/{print $3}' notes.txt)\nfor c in aes-128-cbc aes-128-cfb aes-128-ofb aes-128-ctr aes-128-ecb; do\n  echo \"=== $c\"\n  openssl enc -d -$c -in message.enc -K $KEY -iv $IV 2>&1 | head -c 200 | cat -v\n  echo\ndone\n```",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "ECB vs CBC",
+      "level_type": "TRAINING_LEVEL",
+      "order": 4,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": 8,
+      "answer": "8CEA7KAMGKT8KUKM",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 5 — ECB vs CBC (Task 3)\n\nAcme wanted to hide a picture, so they encrypted it with AES. Which **mode** they used matters a lot.\nWork in `~/crypto-lab/task3/`.\n\n## Part A — see it yourself (practice, not scored)\n\n`pic_original.bmp` is a simple picture. Encrypt it twice, once in ECB and once in CBC mode:\n\n```bash\nopenssl enc -aes-128-ecb -e -in pic_original.bmp -out p_ecb.bmp -K 00112233445566778889aabbccddeeff\nopenssl enc -aes-128-cbc -e -in pic_original.bmp -out p_cbc.bmp -K 00112233445566778889aabbccddeeff -iv 0102030405060708090a0b0c0d0e0f10\n```\n\nA BMP file starts with a **54-byte header**, which is now encrypted too, so no viewer will open the\nresult. Give each encrypted picture the original header and look at it:\n\n```bash\nhead -c 54 pic_original.bmp > header\ntail -c +55 p_ecb.bmp  > body\ncat header body > view_ecb.bmp        # same with p_cbc.bmp -> view_cbc.bmp\neog view_ecb.bmp &\n```\n\nCan you tell what the original picture shows? In which mode? Why?\n\n## Part B — the intercepted picture (scored)\n\n`intercepted.bmp.enc` is a 24-bit bitmap that was encrypted with AES-128 in **ECB mode** under a key you\ndo not have. `template.bmp` is a blank picture of **the same size and format** from the same program.\nRebuild a viewable picture with the header of the template:\n\n```bash\nhead -c 54 template.bmp > header\ntail -c +55 intercepted.bmp.enc > body\ncat header body > view.bmp\neog view.bmp &\n```\n\nThe picture shows a **code of 10 characters** (digits `0`-`9` and letters `A`-`F`). Use it as the\npassphrase of the vault:\n\n```\nopenssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<CODE>\n```\n\nThe vault holds the flag. Submit it.\n",
+      "solution": "Build `view.bmp` with the header of `template.bmp`, open it, and read the 10-character code drawn\nin it. ECB encrypts every 16-byte block independently, so identical plaintext blocks (the uniform ink and\nthe uniform background) give identical ciphertext blocks, and the shape of the text is preserved. The code\nis the passphrase of `vault.enc`:\n\n`openssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<CODE>`\n\nIn CBC mode each block is XORed with the previous ciphertext block before encryption, so identical\nplaintext blocks give different ciphertext blocks and the picture of Part A comes out as pure noise.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Why a header?",
+          "content": "The encrypted file begins with an encrypted header, so viewers reject it. The header of `template.bmp` is valid for your picture (same size, same format), so use its first 54 bytes and the encrypted pixel data of `intercepted.bmp.enc` from byte 55 on.",
+          "hint_penalty": 10,
+          "order": 0
+        },
+        {
+          "title": "How to read it",
+          "content": "In ECB, equal plaintext blocks give equal ciphertext blocks, so the shapes of the letters survive as a different texture. Ink and background look like two different colour patterns. Each letter is built from a 5 x 7 grid of dots; zoom in or step back from the screen.",
+          "hint_penalty": 15,
+          "order": 1
+        },
+        {
+          "title": "No GUI? Draw it in the terminal",
+          "content": "Save this as `ascii.py` next to `view.bmp` and run `python3 ascii.py`. It turns the two most common ciphertext blocks (background and ink) into `.` and `#`:\n\n```python\n#!/usr/bin/env python3\n# No GUI? Draw the repaired ECB picture as ASCII art. Run it in the folder that holds view.bmp.\nimport collections\n\nd = open('view.bmp', 'rb').read()\nW = int.from_bytes(d[18:22], 'little')          # width and height from the BMP header\nH = int.from_bytes(d[22:26], 'little')\nDOT = 16                                        # every dot of a glyph is 16 x 16 pixels\n\n# ECB: identical plaintext blocks give identical ciphertext blocks. The two most common\n# 16-byte blocks are therefore \"background\" and \"ink\".\nblocks = collections.Counter(d[i:i + 16] for i in range(64, len(d) - 16, 16))\n(bg, _), (ink, _) = blocks.most_common(2)\n\nfor row in range(H // DOT):\n    line = ''\n    for col in range(W // DOT):\n        hit = False\n        for dy in range(2, DOT - 2):\n            y = H - 1 - (row * DOT + dy)         # BMP rows are stored bottom-up\n            start = 54 + (y * W + col * DOT) * 3\n            for a in range(start, start + DOT * 3 - 15):\n                if a % 16 == 0 and d[a:a + 16] == ink:   # blocks are aligned to the FILE start\n                    hit = True\n        line += '#' if hit else '.'\n    print(line)\n```\n\nThe ten glyphs appear in a row, 5 columns wide each. Read the code.",
+          "hint_penalty": 30,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 100,
+      "reference_solution": "```bash\nhead -c 54 template.bmp > header\ntail -c +55 intercepted.bmp.enc > body\ncat header body > view.bmp\neog view.bmp            # or: python3 ascii.py   (see hint 3)\nopenssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<CODE>\n```",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Padding",
+      "level_type": "TRAINING_LEVEL",
+      "order": 5,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": 5,
+      "answer": "EXJRFCACXNQFDF3M",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 6 — Padding (Task 4)\n\nA block cipher works on whole blocks (16 bytes for AES). If the data is not a multiple of the block\nsize it has to be **padded**. Work in `~/crypto-lab/task4/`.\n\n## Part A — what does the padding look like? (practice, not scored)\n\nCreate files of 5, 10 and 16 bytes (`-n` stops `echo` from adding a newline) and encrypt them with\nAES-128-CBC:\n\n```bash\necho -n \"12345\"            > f5.txt\necho -n \"1234567890\"       > f10.txt\necho -n \"1234567890ABCDEF\" > f16.txt\nfor f in f5 f10 f16; do\n  openssl enc -aes-128-cbc -e -in $f.txt -out $f.enc -K 00112233445566778889aabbccddeeff -iv 0102030405060708090a0b0c0d0e0f10\ndone\nls -l f*.enc\n```\n\nHow big are the encrypted files? Decrypting normally strips the padding, so you cannot see it. The\noption `-nopad` switches the padding off, and then you see what was really encrypted:\n\n```bash\nopenssl enc -aes-128-cbc -d -nopad -in f5.enc -K 00112233445566778889aabbccddeeff -iv 0102030405060708090a0b0c0d0e0f10 | xxd\n```\n\nWhich bytes were added to each file? Repeat the size experiment with ECB, CFB and OFB. Which modes pad?\n\n## Part B — the broken archive (scored)\n\n`report.enc` is an archive export encrypted by Acme's legacy exporter, and `notes.txt` has the\ncipher, key and IV. It is **not** an ordinary `openssl enc` file, so the obvious decryption command\nfails. Make it talk: the archive contains the flag (16 characters).\n",
+      "solution": "Part A: 5 -> 16 bytes (padding `0b` x 11), 10 -> 16 bytes (`06` x 6), 16 -> 32 bytes (a whole extra block of\n`10` x 16, so that the decryptor can always tell padding from data). ECB and CBC pad; CFB, OFB (and CTR) do\nnot, because they only XOR a keystream with the data and work on any length.\n\nPart B: the exporter encrypted with `-nopad`, so the last plaintext byte is not valid PKCS#5 padding and a normal\n`openssl enc -d` fails with `bad decrypt`, discarding the final block, which holds the flag. With `-nopad` the\ndecryptor returns every block untouched.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Read the error",
+          "content": "Run the plain decryption and read what `openssl` says: `bad decrypt`. When it removes the padding at the end it expects valid PKCS#5 padding bytes, and refuses (and withholds the last block) if they are not there.",
+          "hint_penalty": 10,
+          "order": 0
+        },
+        {
+          "title": "Switch the check off",
+          "content": "The exporter did not pad its data at all. Decrypt with the option `-nopad`, which disables padding handling on decryption, and read the end of the output.",
+          "hint_penalty": 15,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 60,
+      "reference_solution": "```bash\nKEY=$(awk '/^key/{print $3}' notes.txt); IV=$(awk '/^iv/{print $3}' notes.txt)\nopenssl enc -d -aes-128-cbc -nopad -in report.enc -K $KEY -iv $IV\n```",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Error propagation",
+      "level_type": "TRAINING_LEVEL",
+      "order": 6,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": 6,
+      "answer": "FT9Q3QVVMPUW38FC",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 7 — Error propagation (Task 5)\n\nWhat happens if a ciphertext is damaged? That depends on the mode. Work in `~/crypto-lab/task5/`:\n\n* `invoice.enc`: an encrypted invoice (more than 1000 bytes), AES-128 in **CBC** mode.\n* `notes.txt`: the key and the IV, and a note about the transfer: **bit 0 (the least significant bit) of\n  the 55th byte of the file was flipped**. Nothing else changed.\n\nDecrypt it with the key and IV (`openssl enc -d -aes-128-cbc -in invoice.enc -K <key> -iv <iv>`). The\ntext is damaged in places. The invoice contains a **16-character access token** on the line right\nbefore the first `line 001:` entry. In the damaged file one character of it is wrong.\n\n## Your job\n\n1. Find out *where* the damage is and *why* it is there.\n2. Restore the token and submit it.\n\n*Think about it (not scored):* before you try it, predict how much of the plaintext you would lose\nwith one flipped bit in ECB, CBC, CFB and OFB. Then check your predictions with a file of your own.\n",
+      "solution": "In CBC decryption `P[i] = D(C[i]) XOR C[i-1]`. Byte 55 (index 54) lies in ciphertext block 3. So\n\n* `P[3]` = `D(C[3]) XOR C[2]` changes completely (AES diffusion): **16 garbage bytes**;\n* `P[4]` = `D(C[4]) XOR C[3]` changes in exactly **one bit**, at the same position (bit 0 of the 7th byte of the block).\n\nThe access token is plaintext block 4, so its 7th character has bit 0 flipped. XOR it with `0x01`, or flip the\nbit back in the ciphertext (byte index 54) and decrypt again; then the whole file is correct.\n\nFor one flipped ciphertext bit, the other modes behave like this: **ECB** loses one block (16 bytes) and nothing\nelse; **CBC** loses one block plus one bit in the next; **CFB** gets the one bit wrong in the same place and\nloses the *next* block; **OFB** gets exactly that one bit wrong and nothing else, as a stream cipher does.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "How CBC decrypts",
+          "content": "In CBC, `P[i] = D(C[i]) XOR C[i-1]`. A change in ciphertext block `C[k]` therefore affects two plaintext blocks. Which ones? Which block contains byte 55 (counting blocks from 0, 16 bytes each)?",
+          "hint_penalty": 10,
+          "order": 0
+        },
+        {
+          "title": "Where the flipped bit shows up",
+          "content": "`C[3]` (bytes 49-64) is corrupted, so `P[3]` decrypts to garbage, while in `P[4]` the **same bit** of the **same byte position** (byte 55 is the 7th byte of its block) is flipped. The access token lives in block 4: its 7th character is off by exactly that bit. Undo it, either in the token (XOR with 0x01) or, simpler, in the ciphertext before you decrypt.",
+          "hint_penalty": 15,
+          "order": 1
+        },
+        {
+          "title": "Repair the ciphertext",
+          "content": "Save this as `fix_bit.py` in the task folder; it flips the bit back in a copy of the file:\n\n```python\n#!/usr/bin/env python3\n# Undo the transmission error: flip bit 0 of the 55th byte (index 54) back.\nd = bytearray(open('invoice.enc', 'rb').read())\nd[54] ^= 0x01\nopen('fixed.enc', 'wb').write(d)\n```\n\nNow decrypt `fixed.enc` with the key and IV from `notes.txt`.",
+          "hint_penalty": 20,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 80,
+      "reference_solution": "```python\n#!/usr/bin/env python3\n# Undo the transmission error: flip bit 0 of the 55th byte (index 54) back.\nd = bytearray(open('invoice.enc', 'rb').read())\nd[54] ^= 0x01\nopen('fixed.enc', 'wb').write(d)\n```\n\n```bash\nKEY=$(awk '/^key/{print $3}' notes.txt); IV=$(awk '/^iv/{print $3}' notes.txt)\npython3 fix_bit.py\nopenssl enc -d -aes-128-cbc -in fixed.enc -K $KEY -iv $IV | head -3\n```",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "The reused IV",
+      "level_type": "TRAINING_LEVEL",
+      "order": 7,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": 5,
+      "answer": "R4QCG8ECM6CDDDG4",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 8 — The reused IV (Tasks 6.1 and 6.2)\n\nAn IV must be **unique** for every message encrypted under the same key. Work in `~/crypto-lab/task6/`.\n\n## Part A — why unique? (practice, not scored)\n\nEncrypt the same message with two different IVs and then twice with the same IV, and compare the results:\n\n```bash\necho -n \"Meet me at the old bridge at midnight.\" > m.txt\nopenssl enc -aes-128-cbc -e -in m.txt -out a1.enc -K 00112233445566778889aabbccddeeff -iv 11111111111111111111111111111111\nopenssl enc -aes-128-cbc -e -in m.txt -out a2.enc -K 00112233445566778889aabbccddeeff -iv 22222222222222222222222222222222\nopenssl enc -aes-128-cbc -e -in m.txt -out a3.enc -K 00112233445566778889aabbccddeeff -iv 11111111111111111111111111111111\ncmp a1.enc a2.enc; cmp a1.enc a3.enc\n```\n\nWhat does an eavesdropper learn from `a1.enc` and `a3.enc`?\n\n## Part B — known plaintext against OFB (scored)\n\nBob encrypted two messages with **AES-128 in OFB mode, under the same key and the same IV** (you know neither):\n\n* `P1`: a public message, in `p1.txt`; its ciphertext `C1` is in `c1.hex`.\n* `P2`: a secret message that contains the **flag**; its ciphertext `C2` is in `c2.hex`.\n\nRecover `P2`. `sample_code.py` shows how to XOR byte strings in Python (ASCII and hex). The flag\nis the 16-character secret inside `P2`.\n\n*Think about it (not scored):* how much of `P2` could you reveal if Bob had used CFB instead of OFB?\n",
+      "solution": "With OFB the keystream `K = E(E(...E(IV)))` depends only on key and IV. Both messages were encrypted with\nthe same `K`: `C1 = P1 XOR K` and `C2 = P2 XOR K`. Hence `P2 = C2 XOR C1 XOR P1`. Read `P2`: it contains the flag.\n\nPart A: with the same IV the identical plaintexts give identical ciphertexts, which leaks that the same message\nwas sent again, with different IVs the ciphertexts differ.\n\nWith CFB the keystream of block `i` depends on the previous *ciphertext* block, so only the **first block**\n(16 bytes) of `P2` would be revealed by the same trick; the later keystream blocks differ.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "What OFB does",
+          "content": "In OFB the key and IV produce a keystream `K` that does not depend on the message: `C = P XOR K`. If the IV is reused, the keystream is the same for both messages.",
+          "hint_penalty": 10,
+          "order": 0
+        },
+        {
+          "title": "XOR both ciphertexts",
+          "content": "`C1 XOR C2 = (P1 XOR K) XOR (P2 XOR K) = P1 XOR P2`. You know `C1`, `C2` and `P1`, so `P2` is one more XOR away.",
+          "hint_penalty": 10,
+          "order": 1
+        },
+        {
+          "title": "The whole recipe",
+          "content": "`P2 = C2 XOR C1 XOR P1`, byte by byte (the shorter of the inputs sets the length):\n\n```python\n#!/usr/bin/env python3\n# OFB with a reused key+IV: C1 = P1 ^ K and C2 = P2 ^ K  =>  P2 = C1 ^ C2 ^ P1\np1 = open('p1.txt', 'rb').read()\nc1 = bytes.fromhex(open('c1.hex').read().strip())\nc2 = bytes.fromhex(open('c2.hex').read().strip())\nprint(bytes(a ^ b ^ c for a, b, c in zip(c1, p1, c2)).decode())\n```",
+          "hint_penalty": 20,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 100,
+      "reference_solution": "```python\n#!/usr/bin/env python3\n# OFB with a reused key+IV: C1 = P1 ^ K and C2 = P2 ^ K  =>  P2 = C1 ^ C2 ^ P1\np1 = open('p1.txt', 'rb').read()\nc1 = bytes.fromhex(open('c1.hex').read().strip())\nc2 = bytes.fromhex(open('c2.hex').read().strip())\nprint(bytes(a ^ b ^ c for a, b, c in zip(c1, p1, c2)).decode())\n```",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Predictable IV: the oracle",
+      "level_type": "TRAINING_LEVEL",
+      "order": 8,
+      "estimated_duration": 40,
+      "minimal_possible_solve_time": 10,
+      "answer": "RWG6AW3MYDKH99QG",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 9 — Predictable IV: a chosen-plaintext attack (Task 6.3)\n\nBob encrypts messages with AES-128-CBC and a **different IV for every message**, which is good, but his IVs\nare **predictable**. Bob's oracle runs at `10.1.26.9`, port `3000`. Try it by hand first:\n\n```\nnc 10.1.26.9 3000\n```\n\nWhat you see in each round:\n\n```\n=== Round 1/20 ===\nBob's secret message is either \"Yes\" or \"No\", without quotations.\nBob's ciphertex: <hex>        <- Bob's secret, encrypted\nThe IV used    : <hex>        <- the IV Bob used\n\nNext IV        : <hex>        <- the IV the oracle will use for YOUR next plaintext\nYour plaintext : <you type a hex string>\nYour ciphertext: <hex>\n```\n\nYou may ask the oracle to encrypt as many plaintexts (as **hex strings**) as you want; the IV changes with\nevery one, and you are told the next one beforehand. Decide whether Bob's secret was `Yes` or `No` and tell\nthe oracle with `answer Yes` or `answer No`.\n\n**A wrong answer ends the session, and Bob chooses a new secret in every round.** The oracle prints the **flag**\nonly after **20 correct answers in a row**, so you have to automate the attack.\n\n## Your job\n\nWork in `~/crypto-lab/task6/`. `oracle_client.py` already handles the network and the parsing. Implement the\nfunction `decide()` (read the comments in the file), run `python3 oracle_client.py`, and submit the flag\nthe oracle prints at the end.\n",
+      "solution": "Bob's first (and only) ciphertext block is `C = E_k(pad(secret) XOR IV_bob)`. The oracle encrypts anything\nwe send under a known `IV_next`. Choose `X = pad(\"Yes\") XOR IV_bob XOR IV_next`. The oracle computes\n`E_k(X XOR IV_next) = E_k(pad(\"Yes\") XOR IV_bob)`, so the first 16 bytes of its output equal Bob's ciphertext if\nand only if his secret was `Yes`. Otherwise it was `No`. Repeat in each of the 20 rounds with the fresh `IV_bob` and\n`IV_next` of that round.\n\nThis is a **chosen-plaintext attack**; it works because the next IV is predictable. A secure CBC implementation\nuses an unpredictable (random) IV for each message.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Think about the first block",
+          "content": "With CBC, the first ciphertext block is `E(P XOR IV)`. If you could make the oracle encrypt the **same block** `E(...)` that Bob encrypted, you could compare the two outputs. What must your plaintext be, given the IV Bob used and the IV the oracle will use for you?",
+          "hint_penalty": 15,
+          "order": 0
+        },
+        {
+          "title": "Cancel the IVs",
+          "content": "Let `P_bob` be Bob's padded guess (`Yes` or `No` padded to 16 bytes) and send `X = P_bob XOR IV_bob XOR IV_next`. The oracle computes `E(X XOR IV_next) = E(P_bob XOR IV_bob)`: if that equals Bob's ciphertext, your guess was right.",
+          "hint_penalty": 20,
+          "order": 1
+        },
+        {
+          "title": "Details",
+          "content": "The padding is PKCS#7: `Yes` + 13 bytes of `0x0d` (13 is 16 - 3). Send exactly one 16-byte block (32 hex digits). The oracle pads your message too, so its ciphertext has two blocks: compare only the **first 16 bytes** with Bob's ciphertext. `xor()` and `pad16()` are already in the skeleton.",
+          "hint_penalty": 25,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 150,
+      "reference_solution": "```python\ndef decide(bob_ct, bob_iv, next_iv, ask):\n    # Bob's first block is E(pad(\"secret\") ^ bob_iv). Ask the oracle to encrypt a block that\n    # cancels both IVs for the guess \"Yes\": its input to AES is then identical to Bob's iff\n    # the secret really was \"Yes\".\n    guess = xor(xor(pad16(b\"Yes\"), bob_iv), next_iv)\n    ct, _ = ask(guess.hex())\n    return \"Yes\" if ct[:16] == bob_ct[:16] else \"No\"\n```\n\nThen: `python3 oracle_client.py`.",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "A weak key",
+      "level_type": "TRAINING_LEVEL",
+      "order": 9,
+      "estimated_duration": 40,
+      "minimal_possible_solve_time": 10,
+      "answer": "YPWDM8KCN9GW8FNC",
+      "answer_variable_name": null,
+      "variant_answers": false,
+      "content": "# Level 10 — A weak key (Task 7)\n\nAn engineer encrypted a message with AES-128-CBC and chose the key like this: **an English word** shorter\nthan 16 characters, with `#` signs (`0x23`) appended until the key is 16 bytes long. For example\nthe word `example` gives the key `example#########`. Work in `~/crypto-lab/task7/`:\n\n* `words.txt`: an English word list; the key word is in it.\n* `ciphertext.hex`, `iv.hex`: the ciphertext and the IV (hex).\n* `notes.txt`: the facts. The plaintext **starts with** `This is a top secret.` (21 bytes); the rest of it is\n  unknown and holds the flag.\n\n## Your job\n\nWrite a program that tries every word of `words.txt` as a key and recovers the key, then decrypt the whole\nmessage and submit the **flag** it contains (16 characters).\n\nYou write your own program with the OpenSSL crypto library (C with `EVP_*` and `-lcrypto`, or anything else you\nlike); a shell loop around `openssl enc` is possible but slow. When you save the text in a file, remember that\n`echo -n` leaves out the trailing newline.\n\n```\ngcc -o findkey findkey.c -lcrypto\n```\n",
+      "solution": "Because the key space is just the dictionary (about 25 thousand words), the 128-bit key is worth a few\nseconds of work: for each word build `word + '#' * (16 - len)`, decrypt only the first ciphertext block (padding off) and compare it with the\nknown plaintext `This is a top se`. When it matches you have the key; decrypting the full ciphertext with padding gives\n`This is a top secret. The flag is: <flag>`.\n\nLesson: a cipher's key size says nothing if the key is chosen from a small, guessable set.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "You only need one block",
+          "content": "The plaintext starts with `This is a top secret.`, so the first block (16 bytes) of the plaintext is `This is a top se`. Decrypt only the **first 16 bytes** of the ciphertext with each candidate key and compare. No need to decrypt it all, and no need to deal with padding.",
+          "hint_penalty": 15,
+          "order": 0
+        },
+        {
+          "title": "Build the key",
+          "content": "For a word of length `n < 16`, the key is the word followed by `16 - n` bytes `#`. In C: `memset(key, '#', 16); memcpy(key, word, n);` and strip the newline of the word first.",
+          "hint_penalty": 15,
+          "order": 1
+        },
+        {
+          "title": "EVP skeleton",
+          "content": "Use `EVP_CIPHER_CTX_new()`, `EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv)`, `EVP_CIPHER_CTX_set_padding(ctx, 0)` for the first block, `EVP_DecryptUpdate(...)`, `EVP_CIPHER_CTX_free(ctx)`. The prototype in the documentation: <https://www.openssl.org/docs/man1.1.1/man3/EVP_CipherInit.html>.",
+          "hint_penalty": 20,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "max_score": 150,
+      "reference_solution": "```c\n/* gcc -o findkey findkey.c -lcrypto && ./findkey\n * Dictionary attack on AES-128-CBC. The key is a word from words.txt padded with '#' to 16\n * bytes; the plaintext is known to start with \"This is a top secret.\", so decrypting the\n * FIRST block with a candidate key and comparing it with \"This is a top se\" is enough. */\n#include <stdio.h>\n#include <string.h>\n#include <openssl/evp.h>\n\nstatic int read_hex(const char *path, unsigned char *out, int max)\n{\n    char hex[1024];\n    FILE *f = fopen(path, \"r\");\n    if (!f || !fgets(hex, sizeof hex, f)) { perror(path); return -1; }\n    fclose(f);\n    int n = 0;\n    for (char *p = hex; p[0] && p[1] && n < max && p[0] != '\\n'; p += 2, n++) {\n        unsigned v;\n        sscanf(p, \"%2x\", &v);\n        out[n] = (unsigned char)v;\n    }\n    return n;\n}\n\nstatic int decrypt(const unsigned char *key, const unsigned char *iv, const unsigned char *ct,\n                   int ct_len, unsigned char *out, int padding)\n{\n    int n1 = 0, n2 = 0;\n    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();\n    EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv);\n    EVP_CIPHER_CTX_set_padding(ctx, padding);\n    EVP_DecryptUpdate(ctx, out, &n1, ct, ct_len);\n    if (padding && !EVP_DecryptFinal_ex(ctx, out + n1, &n2)) n2 = 0;\n    EVP_CIPHER_CTX_free(ctx);\n    return n1 + n2;\n}\n\nint main(void)\n{\n    unsigned char iv[16], ct[256], key[16], pt[272];\n    int iv_len = read_hex(\"iv.hex\", iv, sizeof iv);\n    int ct_len = read_hex(\"ciphertext.hex\", ct, sizeof ct);\n    if (iv_len != 16 || ct_len < 16) return 1;\n\n    FILE *words = fopen(\"words.txt\", \"r\");\n    char word[256];\n    while (fgets(word, sizeof word, words)) {\n        size_t len = strcspn(word, \"\\r\\n\");\n        word[len] = 0;\n        if (len == 0 || len >= 16) continue;\n        memset(key, '#', 16);\n        memcpy(key, word, len);\n        if (decrypt(key, iv, ct, 16, pt, 0) == 16 && memcmp(pt, \"This is a top se\", 16) == 0) {\n            int n = decrypt(key, iv, ct, ct_len, pt, 1);\n            printf(\"key word: %s\\nplaintext: %.*s\\n\", word, n, pt);\n            return 0;\n        }\n    }\n    puts(\"no key found\");\n    return 1;\n}\n```",
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    }
+  ],
+  "estimated_duration": 205,
+  "variant_sandboxes": false
+}

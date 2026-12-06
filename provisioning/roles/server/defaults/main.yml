@@ -1,0 +1,2 @@
+---
+lab_install_packages: true   # set false for an image that already has everything

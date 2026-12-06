@@ -1,0 +1,5 @@
+---
+student_user: seed         # account created by the user-access role (home /home/seed).
+lab_dir: "/home/{{ student_user }}/crypto-lab"
+scratch_dir: /root/.crypto-lab-provision
+lab_install_packages: true   # set false for an image that already has everything

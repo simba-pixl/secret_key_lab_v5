@@ -1,0 +1,19 @@
+[Unit]
+Description=Predictable-IV encryption oracle (Secret-Key Encryption training, Task 6.3)
+After=network.target
+
+[Service]
+User=oracle
+Group=oracle
+WorkingDirectory=/opt/crypto-oracle
+Environment=ORACLE_FLAG_FILE=/opt/crypto-oracle/flag_task63
+ExecStart=/opt/crypto-oracle/server
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
