@@ -291,7 +291,7 @@
         }
       ],
       "incorrect_answer_limit": 10,
-      "max_score": 150,
+      "max_score": 100,
       "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
@@ -330,7 +330,7 @@
         }
       ],
       "incorrect_answer_limit": 10,
-      "max_score": 150,
+      "max_score": 100,
       "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
