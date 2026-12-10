@@ -70,7 +70,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 100,
-      "reference_solution": "# cipher letters (a..z, in this order) and the plain letters they stand for, once you know them:\nCIPHER=abcdefghijklmnopqrstuvwxyz\nPLAIN=<your 26 recovered plain letters>\ntail -n 1 ciphertext.txt | tr $CIPHER $PLAIN          # -> the vault passphrase is ............\nopenssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<PASSPHRASE>",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -103,7 +103,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 60,
-      "reference_solution": "```bash\n# run inside ~/crypto-lab/task2\nKEY=$(awk '/^key/{print $3}' notes.txt)\nIV=$(awk '/^iv/{print $3}' notes.txt)\nfor c in aes-128-cbc aes-128-cfb aes-128-ofb aes-128-ctr aes-128-ecb; do\n  echo \"=== $c\"\n  openssl enc -d -$c -in message.enc -K $KEY -iv $IV 2>&1 | head -c 200 | cat -v\n  echo\ndone\n```",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -142,7 +142,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 100,
-      "reference_solution": "```bash\nhead -c 54 template.bmp > header\ntail -c +55 intercepted.bmp.enc > body\ncat header body > view.bmp\neog view.bmp            # or: python3 ascii.py   (see hint 3)\nopenssl enc -d -aes-256-cbc -pbkdf2 -md sha256 -in vault.enc -pass pass:<CODE>\n```",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -175,7 +175,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 60,
-      "reference_solution": "```bash\nKEY=$(awk '/^key/{print $3}' notes.txt); IV=$(awk '/^iv/{print $3}' notes.txt)\nopenssl enc -d -aes-128-cbc -nopad -in report.enc -K $KEY -iv $IV\n```",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -214,7 +214,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 80,
-      "reference_solution": "```python\n#!/usr/bin/env python3\n# Undo the transmission error: flip bit 0 of the 55th byte (index 54) back.\nd = bytearray(open('invoice.enc', 'rb').read())\nd[54] ^= 0x01\nopen('fixed.enc', 'wb').write(d)\n```\n\n```bash\nKEY=$(awk '/^key/{print $3}' notes.txt); IV=$(awk '/^iv/{print $3}' notes.txt)\npython3 fix_bit.py\nopenssl enc -d -aes-128-cbc -in fixed.enc -K $KEY -iv $IV | head -3\n```",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -253,7 +253,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 100,
-      "reference_solution": "```python\n#!/usr/bin/env python3\n# OFB with a reused key+IV: C1 = P1 ^ K and C2 = P2 ^ K  =>  P2 = C1 ^ C2 ^ P1\np1 = open('p1.txt', 'rb').read()\nc1 = bytes.fromhex(open('c1.hex').read().strip())\nc2 = bytes.fromhex(open('c2.hex').read().strip())\nprint(bytes(a ^ b ^ c for a, b, c in zip(c1, p1, c2)).decode())\n```",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -292,7 +292,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 150,
-      "reference_solution": "```python\ndef decide(bob_ct, bob_iv, next_iv, ask):\n    # Bob's first block is E(pad(\"secret\") ^ bob_iv). Ask the oracle to encrypt a block that\n    # cancels both IVs for the guess \"Yes\": its input to AES is then identical to Bob's iff\n    # the secret really was \"Yes\".\n    guess = xor(xor(pad16(b\"Yes\"), bob_iv), next_iv)\n    ct, _ = ask(guess.hex())\n    return \"Yes\" if ct[:16] == bob_ct[:16] else \"No\"\n```\n\nThen: `python3 oracle_client.py`.",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
@@ -331,7 +331,7 @@
       ],
       "incorrect_answer_limit": 10,
       "max_score": 150,
-      "reference_solution": "```c\n/* gcc -o findkey findkey.c -lcrypto && ./findkey\n * Dictionary attack on AES-128-CBC. The key is a word from words.txt padded with '#' to 16\n * bytes; the plaintext is known to start with \"This is a top secret.\", so decrypting the\n * FIRST block with a candidate key and comparing it with \"This is a top se\" is enough. */\n#include <stdio.h>\n#include <string.h>\n#include <openssl/evp.h>\n\nstatic int read_hex(const char *path, unsigned char *out, int max)\n{\n    char hex[1024];\n    FILE *f = fopen(path, \"r\");\n    if (!f || !fgets(hex, sizeof hex, f)) { perror(path); return -1; }\n    fclose(f);\n    int n = 0;\n    for (char *p = hex; p[0] && p[1] && n < max && p[0] != '\\n'; p += 2, n++) {\n        unsigned v;\n        sscanf(p, \"%2x\", &v);\n        out[n] = (unsigned char)v;\n    }\n    return n;\n}\n\nstatic int decrypt(const unsigned char *key, const unsigned char *iv, const unsigned char *ct,\n                   int ct_len, unsigned char *out, int padding)\n{\n    int n1 = 0, n2 = 0;\n    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();\n    EVP_DecryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, key, iv);\n    EVP_CIPHER_CTX_set_padding(ctx, padding);\n    EVP_DecryptUpdate(ctx, out, &n1, ct, ct_len);\n    if (padding && !EVP_DecryptFinal_ex(ctx, out + n1, &n2)) n2 = 0;\n    EVP_CIPHER_CTX_free(ctx);\n    return n1 + n2;\n}\n\nint main(void)\n{\n    unsigned char iv[16], ct[256], key[16], pt[272];\n    int iv_len = read_hex(\"iv.hex\", iv, sizeof iv);\n    int ct_len = read_hex(\"ciphertext.hex\", ct, sizeof ct);\n    if (iv_len != 16 || ct_len < 16) return 1;\n\n    FILE *words = fopen(\"words.txt\", \"r\");\n    char word[256];\n    while (fgets(word, sizeof word, words)) {\n        size_t len = strcspn(word, \"\\r\\n\");\n        word[len] = 0;\n        if (len == 0 || len >= 16) continue;\n        memset(key, '#', 16);\n        memcpy(key, word, len);\n        if (decrypt(key, iv, ct, 16, pt, 0) == 16 && memcmp(pt, \"This is a top se\", 16) == 0) {\n            int n = decrypt(key, iv, ct, ct_len, pt, 1);\n            printf(\"key word: %s\\nplaintext: %.*s\\n\", word, n, pt);\n            return 0;\n        }\n    }\n    puts(\"no key found\");\n    return 1;\n}\n```",
+      "reference_solution": [],
       "mitre_techniques": [],
       "expected_commands": [],
       "commands_required": false
